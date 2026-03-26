@@ -1,0 +1,5 @@
+venv/
+__pycache__/
+Results/
+emails.txt
+proxy.txt
