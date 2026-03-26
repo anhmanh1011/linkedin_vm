@@ -3,3 +3,5 @@ proxy.txt
 Results/
 checker.exe
 docs/
+venv/
+__pycache__/
