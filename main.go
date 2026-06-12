@@ -728,17 +728,43 @@ func main() {
 	loadEnvConfig()
 
 	args := os.Args[1:]
+
+	// Parse -proxy flag (optional single proxy to use instead of remote fetch)
+	var singleProxy string
+	filtered := args[:0]
+	for i := 0; i < len(args); i++ {
+		if (args[i] == "-proxy" || args[i] == "--proxy") && i+1 < len(args) {
+			singleProxy = args[i+1]
+			i++
+		} else {
+			filtered = append(filtered, args[i])
+		}
+	}
+	args = filtered
+
 	isBot := len(args) > 0 && args[0] == "bot"
 
-	fmt.Println("Fetching proxies...")
-	pool, err := initProxyPool(ctx)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	var pool *proxyPool
+	if singleProxy != "" {
+		p := parseProxy(singleProxy)
+		if p == "" {
+			fmt.Fprintf(os.Stderr, "invalid proxy format: %s\n", singleProxy)
+			os.Exit(1)
+		}
+		pool = &proxyPool{}
+		pool.swap([]string{p})
+		fmt.Printf("Pool ready: 1 proxy (manual)\n")
+	} else {
+		fmt.Println("Fetching proxies...")
+		var err error
+		pool, err = initProxyPool(ctx)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Printf("Pool ready: %d proxies\n", pool.count.Load())
+		go proxyRotator(ctx, pool)
 	}
-	fmt.Printf("Pool ready: %d proxies\n", pool.count.Load())
-
-	go proxyRotator(ctx, pool)
 
 	if isBot {
 		runBot(ctx, pool)
